@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HSK 1 Flashcards - Học Từ Vựng & Ngữ Pháp</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', 'Noto Sans SC', sans-serif; background-color: #f3f4f6; }
+        .perspective { perspective: 1000px; }
+        .card-inner {
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+        .card-flipped { transform: rotateY(180deg); }
+        .card-front, .card-back {
+            backface-visibility: hidden;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+        }
+        .card-back { transform: rotateY(180deg); }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo } = React;
+
+        const hskData = [
+            { h: "爱", p: "ài", v: "Yêu, thích", g: "我爱吃中国菜。", n: "Cấu trúc: S + 爱 + V/N" },
+            { h: "八", p: "bā", v: "Số 8", g: "这里有八个人。", n: "Số từ" },
+            { h: "爸爸", p: "bàba", v: "Bố", g: "他是我爸爸。", n: "Cấu trúc 的: S + 是 + (của) + N" },
+            { h: "杯子", p: "bēizi", v: "Cái cốc", g: "桌子上有一个杯子。", n: "Cấu trúc tồn hiện: N (địa điểm) + 有 + N" },
+            { h: "北京", p: "Běijīng", v: "Bắc Kinh", g: "我想去北京学汉语。", n: "Cấu trúc: 去 + Địa điểm + V" },
+            { h: "本", p: "běn", v: "Quyển (lượng từ)", g: "这本电脑多少钱？", n: "Lượng từ cho sách/vở" },
+            { h: "不客气", p: "bú kèqi", v: "Đừng khách sáo", g: "谢谢！- 不客气。", n: "Giao tiếp" },
+            { h: "不", p: "bù", v: "Không", g: "他不是老师。", n: "Phó từ phủ định" },
+            { h: "菜", p: "cài", v: "Món ăn, rau", g: "你喜欢吃什么菜？", n: "Ngữ pháp 1: V + 什么 + N" },
+            { h: "茶", p: "chá", v: "Trà", g: "请喝茶。", n: "Câu cầu khiến" },
+            { h: "吃", p: "chī", v: "Ăn", g: "你在吃什么呢？", n: "Ngữ pháp 14: 在...呢 (đang làm gì)" },
+            { h: "出租车", p: "chūzūchē", v: "Xe taxi", g: "我们坐出租车去学校。", n: "Cách thức di chuyển" },
+            { h: "打电话", p: "dǎ diànhuà", v: "Gọi điện thoại", g: "他在打电话呢。", n: "Ngữ pháp 14: 在...呢" },
+            { h: "大", p: "dà", v: "Lớn, to", g: "这个苹果很大。", n: "Tính từ làm vị ngữ" },
+            { h: "的", p: "de", v: "Của (trợ từ)", g: "这是我的书。", n: "Ngữ pháp 3: Cấu trúc 的" },
+            { h: "点", p: "diǎn", v: "Giờ", g: "现在几点？", n: "Ngữ pháp 4: Đại từ 几" },
+            { h: "电脑", p: "diànnǎo", v: "Máy tính", g: "这个电脑是谁的？", n: "Ngữ pháp 2 & 16: 谁 & 是...的" },
+            { h: "电视", p: "diànshì", v: "Tivi", g: "他在家看电视。", n: "Ngữ pháp 9: 在 + địa điểm + V" },
+            { h: "电影", p: "diànyǐng", v: "Phim", g: "我看了一个电影。", n: "Ngữ pháp 15: S + V + 了 + O" },
+            { h: "东西", p: "dōngxi", v: "Đồ vật", g: "你想买什么东西？", n: "Ngữ pháp 1 & 6: V + 什么 + N & 想" },
+            { h: "都", p: "dōu", v: "Đều", g: "我们都是学生。", n: "Phó từ" },
+            { h: "读", p: "dú", v: "Đọc", g: "这个字怎么读？", n: "Cấu trúc: 怎么 + V" },
+            { h: "对不起", p: "duìbuqǐ", v: "Xin lỗi", g: "对不起，没关系。", n: "Giao tiếp" },
+            { h: "多", p: "duō", v: "Nhiều", g: "这里的人很多。", n: "Tính từ" },
+            { h: "多少", p: "duōshao", v: "Bao nhiêu", g: "这个多少钱？", n: "Đại từ nghi vấn" },
+            { h: "儿子", p: "érzi", v: "Con trai", g: "他儿子三岁了。", n: "Ngữ pháp 5: Trợ từ 了" },
+            { h: "二", p: "èr", v: "Số 2", g: "二月北京很冷。", n: "Thời gian" },
+            { h: "饭馆", p: "fànguǎn", v: "Nhà hàng", g: "我们去饭馆吃饭。", n: "Ngữ pháp 8: 去 + địa điểm + V" },
+            { h: "飞机", p: "fēijī", v: "Máy bay", g: "我是坐飞机来的。", n: "Ngữ pháp 16: Cấu trúc 是...的" },
+            { h: "分钟", p: "fēnzhōng", v: "Phút", g: "十分钟后见。", n: "Ngữ pháp 11: ...后" },
+            { h: "高兴", p: "gāoxìng", v: "Vui mừng", g: "认识你很高兴。", n: "Tính từ" },
+            { h: "个", p: "gè", v: "Cái (lượng từ chung)", g: "我买了一个苹果。", n: "Lượng từ" },
+            { h: "工作", p: "gōngzuò", v: "Công việc / Làm việc", g: "他在哪儿工作？", n: "Ngữ pháp 9: 在 + địa điểm + V" },
+            { h: "狗", p: "gǒu", v: "Con chó", g: "椅子下面有一只狗。", n: "Ngữ pháp 10: Câu tồn hiện 有" },
+            { h: "汉语", p: "Hànyǔ", v: "Tiếng Hán", g: "我会说汉语。", n: "Ngữ pháp 6: Động từ năng nguyện 会" },
+            { h: "好", p: "hǎo", v: "Tốt, khỏe", g: "今天天气很好。", n: "Tính từ" },
+            { h: "喝", p: "hē", v: "Uống", g: "你想喝茶吗？", n: "Ngữ pháp 6: 想" },
+            { h: "和", p: "hé", v: "Và", g: "我和他是朋友。", n: "Liên từ" },
+            { h: "很", p: "hěn", v: "Rất", g: "天气很热。", n: "Phó từ chỉ mức độ" },
+            { h: "后面", p: "hòumiàn", v: "Phía sau", g: "他在我后面。", n: "Phương vị từ" },
+            { h: "回", p: "huí", v: "Về", g: "我回家了。", n: "Ngữ pháp 5: 了" },
+            { h: "会", p: "huì", v: "Biết (qua học tập)", g: "我会写汉字。", n: "Ngữ pháp 6: 会" },
+            { h: "火车站", p: "huǒchēzhàn", v: "Ga tàu hỏa", g: "我去火车站买票。", n: "Ngữ pháp 8: 去 + địa điểm + V" },
+            { h: "几", p: "jǐ", v: "Mấy", g: "你有几个苹果？", n: "Ngữ pháp 4: 几" },
+            { h: "家", p: "jiā", v: "Nhà / Gia đình", g: "他在家呢。", n: "Ngữ pháp 14: 在...呢" },
+            { h: "叫", p: "jiào", v: "Tên là / Gọi", g: "你叫什么名字？", n: "Ngữ pháp 1: V + 什么 + N" },
+            { h: "今天", p: "jīntiān", v: "Hôm nay", g: "今天天气怎么样？", n: "Ngữ pháp 13: 怎么样" },
+            { h: "九", p: "jiǔ", v: "Số 9", g: "九月我去北京。", n: "Thời gian" },
+            { h: "开", p: "kāi", v: "Lái (xe) / Mở", g: "他会开车。", n: "Động từ năng nguyện" },
+            { h: "看", p: "kàn", v: "Xem, nhìn, đọc", g: "我看书呢。", n: "Đang làm gì" },
+            { h: "看见", p: "kànjiàn", v: "Nhìn thấy", g: "我看见他了。", n: "Kết quả hành động" },
+            { h: "块", p: "kuài", v: "Đồng (đơn vị tiền)", g: "这个杯子十块钱。", n: "Tiền tệ" },
+            { h: "来", p: "lái", v: "Đến", g: "他是哪年来中国的？", n: "Ngữ pháp 16: 是...的" },
+            { h: "老师", p: "lǎoshī", v: "Giáo viên", g: "谁是你的老师？", n: "Ngữ pháp 2: 谁" },
+            { h: "了", p: "le", v: "Rồi (trợ từ ngữ khí)", g: "太好了！", n: "Ngữ pháp 12: 太...了" },
+            { h: "冷", p: "lěng", v: "Lạnh", g: "今天天气怎么这么冷？", n: "Ngữ pháp 7: 怎么 + Tính từ" },
+            { h: "里", p: "lǐ", v: "Trong", g: "学校里有很多学生。", n: "Câu tồn hiện" },
+            { h: "零", p: "líng", v: "Số 0", g: "二零二四年。", n: "Số đếm" },
+            { h: "六", p: "liù", v: "Số 6", g: "六点前我回家。", n: "Ngữ pháp 11: ...前" },
+            { h: "妈妈", p: "māma", v: "Mẹ", g: "我妈妈漂亮。", n: "Tính từ" },
+            { h: "吗", p: "ma", v: "Không (câu hỏi)", g: "你是学生吗？", n: "Nghi vấn" },
+            { h: "买", p: "mǎi", v: "Mua", g: "你想买什么？", n: "Muốn làm gì" },
+            { h: "猫", p: "māo", v: "Con mèo", g: "那有一只猫。", n: "Câu tồn hiện" },
+            { h: "没", p: "méi", v: "Không (phủ định 有)", g: "我没有钱。", n: "Phủ định" },
+            { h: "没关系", p: "méi guānxi", v: "Không sao đâu", g: "对不起。- 没关系。", n: "Giao tiếp" },
+            { h: "米饭", p: "mǐfàn", v: "Cơm", g: "我想吃米饭。", n: "Đồ ăn" },
+            { h: "明天", p: "míngtiān", v: "Ngày mai", g: "明天天气怎么样？", n: "Ngữ pháp 13: 怎么样" },
+            { h: "名字", p: "míngzi", v: "Tên", g: "你叫什么名字？", n: "Hỏi tên" },
+            { h: "哪 / 哪里", p: "nǎ / nǎlǐ", v: "Đâu / Nào", g: "你是哪国人？", n: "Ngữ pháp 2: 哪" },
+            { h: "那", p: "nà", v: "Kia, đó", g: "那是谁的电脑？", n: "Chỉ định" },
+            { h: "呢", p: "ne", v: "Nhỉ / Đang (trợ từ)", g: "他在看书呢。", n: "Ngữ pháp 14: 在...呢" },
+            { h: "能", p: "néng", v: "Có thể", g: "我能坐这儿吗？", n: "Ngữ pháp 6: 能" },
+            { h: "你", p: "nǐ", v: "Bạn", g: "你好！", n: "Đại từ" },
+            { h: "年", p: "nián", v: "Năm", g: "我是二零一零年来北京的。", n: "Ngữ pháp 16: 是...的" },
+            { h: "女儿", p: "nǚ'ér", v: "Con gái", g: "他女儿五岁了。", n: "Ngữ pháp 5: 了" },
+            { h: "朋友", p: "péngyou", v: "Bạn bè", g: "他是我的好朋友。", n: "Danh từ" },
+            { h: "漂亮", p: "piàoliang", v: "Đẹp", g: "这里的衣服很漂亮。", n: "Tính từ" },
+            { h: "苹果", p: "píngguǒ", v: "Táo", g: "我想买些苹果。", n: "Số lượng ít (些)" },
+            { h: "七", p: "qī", v: "Số 7", g: "七块钱一个。", n: "Giá cả" },
+            { h: "钱", p: "qián", v: "Tiền", g: "你有多少钱？", n: "Đại từ nghi vấn" },
+            { h: "前面", p: "qiánmiàn", v: "Phía trước", g: "他在我前面。", n: "Phương vị" },
+            { h: "请", p: "qǐng", v: "Mời", g: "请坐。", n: "Lịch sự" },
+            { h: "去", p: "qù", v: "Đi", g: "我们去商店买东西。", n: "Ngữ pháp 8: 去 + địa điểm + V" },
+            { h: "热", p: "rè", v: "Nóng", g: "天气太热了。", n: "Ngữ pháp 12: 太" },
+            { h: "人", p: "rén", v: "Người", g: "他是中国人。", n: "Danh từ" },
+            { h: "认识", p: "rènshi", v: "Quen biết", g: "认识你很高兴。", n: "Động từ" },
+            { h: "三", p: "sān", v: "Số 3", g: "我有三本书。", n: "Số từ + Lượng từ" },
+            { h: "商店", p: "shāngdiàn", v: "Cửa hàng", g: "我去商店买苹果。", n: "Ngữ pháp 8" },
+            { h: "上", p: "shàng", v: "Trên / Lên", g: "桌子上有书。", n: "Ngữ pháp 10: 有" },
+            { h: "下午", p: "xiàwǔ", v: "Buổi chiều", g: "下午三点前见。", n: "Ngữ pháp 11: ...前" },
+            { h: "谁", p: "shéi", v: "Ai", g: "谁在房间里？", n: "Ngữ pháp 2: 谁" },
+            { h: "什么", p: "shénme", v: "Cái gì", g: "你喜欢喝什么？", n: "Ngữ pháp 1" },
+            { h: "十", p: "shí", v: "Số 10", g: "现在十点。", n: "Thời gian" },
+            { h: "时候", p: "shíhou", v: "Lúc / Khi", g: "你什么时候回北京？", n: "Hỏi thời gian" },
+            { h: "是", p: "shì", v: "Là", g: "我是他的同学。", n: "Khẳng định" },
+            { h: "书", p: "shū", v: "Sách", g: "这是谁的书？", n: "Ngữ pháp 2 & 3" },
+            { h: "水", p: "shuǐ", v: "Nước", g: "我想喝水。", n: "Muốn làm gì" },
+            { h: "水果", p: "shuǐguǒ", v: "Hoa quả", g: "多吃水果对身体好。", n: "Lời khuyên" },
+            { h: "睡觉", p: "shuìjiào", v: "Ngủ", g: "他在睡觉呢。", n: "Ngữ pháp 14" },
+            { h: "说话", p: "shuōhuà", v: "Nói chuyện", g: "他在和我说话。", n: "Cấu trúc 和...说话" },
+            { h: "四", p: "sì", v: "Số 4", g: "他四岁了。", n: "Tuổi tác" },
+            { h: "岁", p: "suì", v: "Tuổi", g: "你几岁了？", n: "Ngữ pháp 4: 几" },
+            { h: "他", p: "tā", v: "Anh ấy", g: "他是我的老师。", n: "Đại từ" },
+            { h: "她", p: "tā", v: "Cô ấy", g: "她很漂亮。", n: "Đại từ" },
+            { h: "太", p: "tài", v: "Quá / Lắm", g: "太热了！", n: "Ngữ pháp 12: 太" },
+            { h: "天气", p: "tiānqì", v: "Thời tiết", g: "今天天气怎么样？", n: "Ngữ pháp 13: 怎么样" },
+            { h: "听", p: "tīng", v: "Nghe", g: "听，谁在说话？", n: "Hành động" },
+            { h: "同学", p: "tóngxué", v: "Bạn học", g: "他们都是我的同学。", n: "Danh từ" },
+            { h: "喂", p: "wèi", v: "Alo / Này", g: "喂，你在哪儿呢？", n: "Gọi điện" },
+            { h: "我", p: "wǒ", v: "Tôi", g: "我是医生。", n: "Đại từ" },
+            { h: "我们", p: "wǒmen", v: "Chúng tôi", g: "我们去学校吧。", n: "Số nhiều" },
+            { h: "五", p: "wǔ", v: "Số 5", g: "我有五个猫。", n: "Số đếm" },
+            { h: "喜欢", p: "xǐhuan", v: "Thích", g: "我喜欢吃米饭。", n: "Động từ" },
+            { h: "下", p: "xià", v: "Dưới / Xuống", g: "椅子下面有一只狗。", n: "Ngữ pháp 10" },
+            { h: "下雨", p: "xiàyǔ", v: "Mưa", g: "下雨了。", n: "Thời tiết" },
+            { h: "先生", p: "xiānsheng", v: "Ông / Ngài", g: "王先生在学校工作。", n: "Xưng hô" },
+            { h: "现在", p: "xiànzài", v: "Bây giờ", g: "现在几点？", n: "Thời gian" },
+            { h: "想", p: "xiǎng", v: "Muốn / Nghĩ / Nhớ", g: "我想看电影。", n: "Ngữ pháp 6: 想" },
+            { h: "小", p: "xiǎo", v: "Nhỏ", g: "这个猫很小。", n: "Tính từ" },
+            { h: "小姐", p: "xiǎojiě", v: "Cô / Chị", g: "李小姐在那儿呢。", n: "Xưng hô" },
+            { h: "些", p: "xiē", v: "Một vài", g: "这些苹果很甜。", n: "Số lượng" },
+            { h: "写", p: "xiě", v: "Viết", g: "他在写字呢。", n: "Ngữ pháp 14" },
+            { h: "谢谢", p: "xièxie", v: "Cảm ơn", g: "谢谢你！", n: "Giao tiếp" },
+            { h: "星期", p: "xīngqī", v: "Tuần / Thứ", g: "今天星期几？", n: "Thời gian" },
+            { h: "学生", p: "xuésheng", v: "Học sinh", g: "我是北京大学的学生。", n: "Danh từ" },
+            { h: "学习", p: "xuéxí", v: "Học tập", g: "他在学校学习汉语。", n: "Ngữ pháp 9" },
+            { h: "学校", p: "xuéxiào", v: "Trường học", g: "学校里有很多学生。", n: "Câu tồn hiện" },
+            { h: "一", p: "yī", v: "Số 1", g: "我买了一个杯子。", n: "Ngữ pháp 15" },
+            { h: "衣服", p: "yīfu", v: "Quần áo", g: "这条衣服太漂亮了。", n: "Ngữ pháp 12" },
+            { h: "医生", p: "yīshēng", v: "Bác sĩ", g: "我爸爸是医生。", n: "Nghề nghiệp" },
+            { h: "医院", p: "yīyuàn", v: "Bệnh viện", g: "他在医院工作。", n: "Ngữ pháp 9" },
+            { h: "椅子", p: "yǐzi", v: "Cái ghế", g: "椅子后面是谁？", n: "Ngữ pháp 11: ...后" },
+            { h: "月", p: "yuè", v: "Tháng", g: "十二月很冷。", n: "Thời gian" },
+            { h: "在", p: "zài", v: "Ở / Đang", g: "他在看电视呢。", n: "Ngữ pháp 14" },
+            { h: "再见", p: "zàijiàn", v: "Tạm biệt", g: "老师，再见！", n: "Giao tiếp" },
+            { h: "怎么", p: "zěnme", v: "Như thế nào / Làm sao", g: "这个字怎么写？", n: "Cách thức" },
+            { h: "怎么样", p: "zěnmeyàng", v: "Thế nào", g: "你的汉语怎么样？", n: "Ngữ pháp 13: 怎么样" },
+            { h: "这", p: "zhè", v: "Đây / Này", g: "这是我的电脑。", n: "Chỉ định" },
+            { h: "中国", p: "Zhōngguó", v: "Trung Quốc", g: "我去中国学习。", n: "Ngữ pháp 8" },
+            { h: "中午", p: "zhōngwǔ", v: "Buổi trưa", g: "中午我们在家吃饭。", n: "Thời gian" },
+            { h: "住", p: "zhù", v: "Ở / Trú ngụ", g: "你住在哪儿？", n: "Nơi chốn" },
+            { h: "桌子", p: "zhuōzi", v: "Cái bàn", g: "桌子上有一个杯子。", n: "Ngữ pháp 10" },
+            { h: "字", p: "zì", v: "Chữ", g: "你会写多少个汉字？", n: "Danh từ" },
+            { h: "昨天", p: "zuótiān", v: "Hôm qua", g: "昨天是我的生日。", n: "Thời gian" },
+            { h: "坐", p: "zuò", v: "Ngồi", g: "请坐。", n: "Động từ" },
+            { h: "做", p: "zuò", v: "Làm", g: "你在做什么呢？", n: "Ngữ pháp 14" }
+        ];
+
+        const grammarData = [
+            {
+                id: 1,
+                title: "1. Động từ + 什么 + Danh từ",
+                pattern: "V + 什么 + N",
+                desc: "Dùng để hỏi 'làm/xem/mua... cái gì/loại gì'. '什么' đứng trước danh từ làm bổ ngữ chỉ định.",
+                examples: [
+                    { h: "你叫什么名字？", p: "Nǐ jiào shénme míngzi?", v: "Bạn tên là gì?" },
+                    { h: "你喜欢吃什么菜？", p: "Nǐ xǐhuan chī shénme cài?", v: "Bạn thích ăn món gì?" },
+                    { h: "你想买什么东西？", p: "Nǐ xiǎng mǎi shénme dōngxi?", v: "Bạn muốn mua cái gì?" }
+                ]
+            },
+            {
+                id: 2,
+                title: "2. Đại từ nghi vấn 谁 (shéi) & 哪 (nǎ)",
+                pattern: "谁 / 哪 + (Lượng từ) + N",
+                desc: "谁 dùng để hỏi 'ai'; 哪 dùng để hỏi 'nào/nơi nào' khi lựa chọn trong nhóm.",
+                examples: [
+                    { h: "谁是你的老师？", p: "Shéi shì nǐ de lǎoshī?", v: "Ai là giáo viên của bạn?" },
+                    { h: "你是哪国人？", p: "Nǐ shì nǎ guó rén?", v: "Bạn là người nước nào?" },
+                    { h: "哪本书是你的？", p: "Nǎ běn shū shì nǐ de?", v: "Quyển sách nào là của bạn?" }
+                ]
+            },
+            {
+                id: 3,
+                title: "3. Cấu trúc sở hữu 的",
+                pattern: "N1 / Đại từ + 的 + N2",
+                desc: "Dùng để biểu thị quan hệ sở hữu ('của'). Có thể lược bỏ '的' đối với quan hệ thân thiết (người thân, thầy cô...).",
+                examples: [
+                    { h: "这是我的书。", p: "Zhè shì wǒ de shū.", v: "Đây là sách của tôi." },
+                    { h: "这是谁的电脑？", p: "Zhè shì shéi de diànnǎo?", v: "Đây là máy tính của ai?" },
+                    { h: "我妈妈很漂亮。", p: "Wǒ māma hěn piàoliang.", v: "Mẹ tôi rất đẹp. (Bỏ 的)" }
+                ]
+            },
+            {
+                id: 4,
+                title: "4. Đại từ nghi vấn 几 (jǐ)",
+                pattern: "几 + Lượng từ + N",
+                desc: "Dùng để hỏi số lượng ước tính nhỏ (thường dưới 10), như số người, cái, tuổi, giờ, thứ.",
+                examples: [
+                    { h: "你有几个苹果？", p: "Nǐ yǒu jǐ gè píngguǒ?", v: "Bạn có mấy quả táo?" },
+                    { h: "现在几点？", p: "Xiànzài jǐ diǎn?", v: "Bây giờ là mấy giờ?" },
+                    { h: "今天星期几？", p: "Jīntiān xīngqī jǐ?", v: "Hôm nay là thứ mấy?" }
+                ]
+            },
+            {
+                id: 5,
+                title: "5. Trợ từ ngữ khí 了 (Biến đổi)",
+                pattern: "Câu + 了",
+                desc: "Đứng cuối câu biểu thị một tình huống/trạng thái mới đã xuất hiện hoặc có sự thay đổi.",
+                examples: [
+                    { h: "下雨了。", p: "Xià yǔ le.", v: "Trời mưa rồi." },
+                    { h: "他三岁了。", p: "Tā sān suì le.", v: "Nó 3 tuổi rồi." },
+                    { h: "我回家了。", p: "Wǒ huí jiā le.", v: "Tôi về nhà rồi." }
+                ]
+            },
+            {
+                id: 6,
+                title: "6. Động từ năng nguyện 会, 想, 能",
+                pattern: "S + 会 / 想 / 能 + V",
+                desc: "会: biết làm gì qua học tập. 想: muốn/dự định. 能: có khả năng/điều kiện thực hiện.",
+                examples: [
+                    { h: "我会说汉语。", p: "Wǒ huì shuō Hànyǔ.", v: "Tôi biết nói tiếng Trung." },
+                    { h: "我想吃米饭。", p: "Wǒ xiǎng chī mǐfàn.", v: "Tôi muốn ăn cơm." },
+                    { h: "我能坐这儿吗？", p: "Wǒ néng zuò zhèr ma?", v: "Tôi có thể ngồi đây không?" }
+                ]
+            },
+            {
+                id: 7,
+                title: "7. Cấu trúc 怎么 + Tính từ",
+                pattern: "怎么 + Adj / 这么 + Adj",
+                desc: "Diễn tả sự ngạc nhiên, cảm thán về mức độ (Sao lại... thế này?).",
+                examples: [
+                    { h: "今天天气怎么这么冷？", p: "Jīntiān tiānqì zěnme zhème lěng?", v: "Thời tiết hôm nay sao lại lạnh thế này?" },
+                    { h: "你怎么这么高兴？", p: "Nǐ zěnme zhème gāoxìng?", v: "Sao bạn lại vui như vậy?" }
+                ]
+            },
+            {
+                id: 8,
+                title: "8. Cấu trúc Đi đâu làm gì (去)",
+                pattern: "S + 去 + Địa điểm + V",
+                desc: "Biểu thị mục đích đi đến một nơi nào đó để thực hiện hành động.",
+                examples: [
+                    { h: "我去商店买东西。", p: "Wǒ qù shāngdiàn mǎi dōngxi.", v: "Tôi đi cửa hàng mua đồ." },
+                    { h: "我们去饭馆吃饭。", p: "Wǒmen qù fànguǎn chīfàn.", v: "Chúng tôi đi nhà hàng ăn cơm." },
+                    { h: "我去火车站买票。", p: "Wǒ qù huǒchēzhàn mǎi piào.", v: "Tôi đi ga tàu mua vé." }
+                ]
+            },
+            {
+                id: 9,
+                title: "9. Cấu trúc Làm gì ở đâu (在)",
+                pattern: "S + 在 + Địa điểm + V + O",
+                desc: "Diễn tả hành động xảy ra tại một địa điểm cụ thể.",
+                examples: [
+                    { h: "我在家看电视。", p: "Wǒ zài jiā kàn diànshì.", v: "Tôi ở nhà xem tivi." },
+                    { h: "他在学校学习汉语。", p: "Tā zài xuéxiào xuéxí Hànyǔ.", v: "Anh ấy học tiếng Trung ở trường." },
+                    { h: "他在医院工作。", p: "Tā zài yīyuàn gōngzuò.", v: "Bố làm việc ở bệnh viện." }
+                ]
+            },
+            {
+                id: 10,
+                title: "10. Câu tồn hiện 有",
+                pattern: "Địa điểm / Nơi chốn + 有 + N",
+                desc: "Diễn tả sự tồn tại của ai đó hoặc vật gì đó ở một vị trí cụ thể.",
+                examples: [
+                    { h: "桌子上有一个杯子。", p: "Zhuōzi shàng yǒu yí gè bēizi.", v: "Trên bàn có một cái cốc." },
+                    { h: "椅子下面有一只狗。", p: "Yǐzi xiàmiàn yǒu yì zhī gǒu.", v: "Dưới ghế có một con chó." },
+                    { h: "学校里有很多学生。", p: "Xuéxiào lǐ yǒu hěn duō xuésheng.", v: "Trong trường có nhiều học sinh." }
+                ]
+            },
+            {
+                id: 11,
+                title: "11. Cấu trúc mốc thời gian 前 / 后",
+                pattern: "Thời gian / Mốc + 前 (Trước) / 后 (Sau)",
+                desc: "Xác định thời điểm trước hoặc sau một khoảng/mốc thời gian cụ thể.",
+                examples: [
+                    { h: "六点前我回家。", p: "Liù diǎn qián wǒ huí jiā.", v: "Trước 6 giờ tôi về nhà." },
+                    { h: "十分钟后见。", p: "Shí fēnzhōng hòu jiàn.", v: "Hẹn gặp lại sau 10 phút." },
+                    { h: "下午三点前见。", p: "Xiàwǔ sān diǎn qián jiàn.", v: "Gặp nhau trước 3 giờ chiều." }
+                ]
+            },
+            {
+                id: 12,
+                title: "12. Cấu trúc cảm thán 太...了",
+                pattern: "太 + Tính từ / Động từ tâm lý + 了",
+                desc: "Biểu thị mức độ rất cao, cảm thán ('Quá... rồi!', 'Rất...').",
+                examples: [
+                    { h: "太好了！", p: "Tài hǎo le!", v: "Quá tốt rồi!" },
+                    { h: "天气太热了。", p: "Tiānqì tài rè le.", v: "Thời tiết nóng quá." },
+                    { h: "这条衣服太漂亮了。", p: "Zhè tiáo yīfu tài piàoliang le.", v: "Bộ quần áo này đẹp quá." }
+                ]
+            },
+            {
+                id: 13,
+                title: "13. Đại từ nghi vấn 怎么样",
+                pattern: "Chủ ngữ / Sự việc + 怎么样？",
+                desc: "Hỏi về tình hình, tính chất, thời tiết hoặc thăm dò ý kiến ('Thế nào?', 'Ra sao?').",
+                examples: [
+                    { h: "今天天气怎么样？", p: "Jīntiān tiānqì zěnmeyàng?", v: "Thời tiết hôm nay thế nào?" },
+                    { h: "你的汉语怎么样？", p: "Nǐ de Hànyǔ zěnmeyàng?", v: "Tiếng Trung của bạn thế nào?" },
+                    { h: "明天去买东西，怎么样？", p: "Míngtiān qù mǎi dōngxi, zěnmeyàng?", v: "Ngày mai đi mua đồ, thấy sao?" }
+                ]
+            },
+            {
+                id: 14,
+                title: "14. Cấu trúc Đang làm gì 在...呢",
+                pattern: "S + 在 / 正在 + V + (O) + 呢",
+                desc: "Diễn tả hành động đang tiếp diễn tại thời điểm nói.",
+                examples: [
+                    { h: "他在打电话呢。", p: "Tā zài dǎ diànhuà ne.", v: "Anh ấy đang gọi điện thoại." },
+                    { h: "我看书呢。", p: "Wǒ kàn shū ne.", v: "Tôi đang đọc sách." },
+                    { h: "你在做什么呢？", p: "Nǐ zài zuò shénme ne?", v: "Bạn đang làm gì thế?" }
+                ]
+            },
+            {
+                id: 15,
+                title: "15. Động tác hoàn thành 了",
+                pattern: "S + V + O 了  /  S + V + 了 + (Lượng) + O",
+                desc: "Nhấn mạnh hành động đã hoàn thành trong quá khứ hoặc có bổ ngữ số lượng.",
+                examples: [
+                    { h: "我看了一个电影。", p: "Wǒ kàn le yí gè diànyǐng.", v: "Tôi đã xem một bộ phim." },
+                    { h: "我买了一个杯子。", p: "Wǒ mǎi le yí gè bēizi.", v: "Tôi đã mua một cái cốc." },
+                    { h: "我看见他了。", p: "Wǒ kànjiàn tā le.", v: "Tôi đã nhìn thấy anh ấy rồi." }
+                ]
+            },
+            {
+                id: 16,
+                title: "16. Cấu trúc nhấn mạnh 是...的",
+                pattern: "S + 是 + [Thời gian / Địa điểm / Phương thức] + V + 的",
+                desc: "Dùng để nhấn mạnh thời gian, địa điểm hoặc phương thức của một hành động ĐÃ XẢY RA.",
+                examples: [
+                    { h: "我是坐飞机来的。", p: "Wǒ shì zuò fēijī lái de.", v: "Tôi đến bằng máy bay. (Phương thức)" },
+                    { h: "这个电脑是谁的？", p: "Zhège diànnǎo shì shéi de?", v: "Cái máy tính này là của ai?" },
+                    { h: "他是哪年来中国的？", p: "Tā shì nǎ nián lái Zhōngguó de?", v: "Anh ấy đến Trung Quốc năm nào? (Thời gian)" }
+                ]
+            }
+        ];
+
+        function FlashcardApp() {
+            const [activeTab, setActiveTab] = useState('vocab'); // 'vocab' | 'grammar'
+            
+            // Vocab state
+            const [vocabIndex, setVocabIndex] = useState(0);
+            const [vocabFlipped, setVocabFlipped] = useState(false);
+            const [vocabList, setVocabList] = useState(hskData);
+
+            // Grammar state
+            const [grammarIndex, setGrammarIndex] = useState(0);
+            const [grammarFlipped, setGrammarFlipped] = useState(false);
+
+            // Speech Synthesis helper
+            const playAudio = (text, e) => {
+                if (e) e.stopPropagation();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.lang = 'zh-CN';
+                    utterance.rate = 0.85;
+                    window.speechSynthesis.speak(utterance);
+                }
+            };
+
+            // Vocab Handlers
+            const nextVocab = () => {
+                setVocabFlipped(false);
+                setTimeout(() => setVocabIndex((prev) => (prev + 1) % vocabList.length), 150);
+            };
+
+            const prevVocab = () => {
+                setVocabFlipped(false);
+                setTimeout(() => setVocabIndex((prev) => (prev - 1 + vocabList.length) % vocabList.length), 150);
+            };
+
+            const shuffleVocab = () => {
+                setVocabFlipped(false);
+                const shuffled = [...vocabList].sort(() => Math.random() - 0.5);
+                setVocabList(shuffled);
+                setVocabIndex(0);
+            };
+
+            // Grammar Handlers
+            const nextGrammar = () => {
+                setGrammarFlipped(false);
+                setTimeout(() => setGrammarIndex((prev) => (prev + 1) % grammarData.length), 150);
+            };
+
+            const prevGrammar = () => {
+                setGrammarFlipped(false);
+                setTimeout(() => setGrammarIndex((prev) => (prev - 1 + grammarData.length) % grammarData.length), 150);
+            };
+
+            const currentVocab = vocabList[vocabIndex];
+            const currentGrammar = grammarData[grammarIndex];
+
+            return (
+                <div className="min-h-screen flex flex-col items-center justify-start p-4 md:p-6 max-w-4xl mx-auto">
+                    {/* Header Title */}
+                    <div className="text-center my-4">
+                        <h1 className="text-3xl sm:text-4xl font-extrabold text-blue-600 tracking-tight">
+                            Flashcard HSK 1
+                        </h1>
+                        <p className="text-gray-500 text-sm mt-1">Ôn tập từ vựng & 16 Cấu trúc Ngữ pháp HSK 1</p>
+                    </div>
+
+                    {/* Navigation Tabs */}
+                    <div className="flex bg-gray-200 p-1 rounded-xl mb-6 shadow-inner w-full max-w-md">
+                        <button
+                            onClick={() => { setActiveTab('vocab'); setVocabFlipped(false); }}
+                            className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-all ${
+                                activeTab === 'vocab'
+                                    ? 'bg-white text-blue-600 shadow'
+                                    : 'text-gray-600 hover:text-gray-800'
+                            }`}
+                        >
+                            🎴 Flashcard Từ Vựng ({vocabList.length})
+                        </button>
+                        <button
+                            onClick={() => { setActiveTab('grammar'); setGrammarFlipped(false); }}
+                            className={`flex-1 py-2.5 rounded-lg text-sm font-bold transition-all ${
+                                activeTab === 'grammar'
+                                    ? 'bg-white text-blue-600 shadow'
+                                    : 'text-gray-600 hover:text-gray-800'
+                            }`}
+                        >
+                            📘 16 Thẻ Ngữ Pháp
+                        </button>
+                    </div>
+
+                    {/* VIEW 1: VOCABULARY FLASHCARDS */}
+                    {activeTab === 'vocab' && (
+                        <div className="w-full flex flex-col items-center">
+                            <div className="w-full max-w-md aspect-[3/4] sm:aspect-[4/3] perspective">
+                                <div 
+                                    className={`card-inner relative w-full h-full shadow-xl rounded-2xl ${vocabFlipped ? 'card-flipped' : ''}`}
+                                    onClick={() => setVocabFlipped(!vocabFlipped)}
+                                >
+                                    {/* Front */}
+                                    <div className="card-front bg-white border-4 border-blue-400 rounded-2xl flex flex-col items-center justify-center p-6 text-center relative">
+                                        <button 
+                                            onClick={(e) => playAudio(currentVocab.h, e)}
+                                            className="absolute top-4 right-4 p-3 bg-blue-100 hover:bg-blue-200 text-blue-600 rounded-full transition"
+                                            title="Phát âm"
+                                        >
+                                            🔊
+                                        </button>
+                                        <span className="text-7xl sm:text-8xl font-bold text-gray-800 mb-4">{currentVocab.h}</span>
+                                        <p className="text-gray-400 text-xs sm:text-sm mt-2">Nhấp để xem Pinyin & Nghĩa 🔄</p>
+                                    </div>
+
+                                    {/* Back */}
+                                    <div className="card-back bg-blue-50 border-4 border-green-400 rounded-2xl flex flex-col p-6 overflow-y-auto relative">
+                                        <button 
+                                            onClick={(e) => playAudio(currentVocab.h, e)}
+                                            className="absolute top-4 right-4 p-2.5 bg-green-100 hover:bg-green-200 text-green-700 rounded-full transition"
+                                            title="Phát âm"
+                                        >
+                                            🔊
+                                        </button>
+                                        <div className="text-center mb-4">
+                                            <h2 className="text-3xl font-bold text-blue-700">{currentVocab.p}</h2>
+                                            <p className="text-xl text-gray-800 font-semibold mt-1">{currentVocab.v}</p>
+                                        </div>
+                                        <div className="space-y-3 text-left border-t border-blue-200 pt-3">
+                                            <div>
+                                                <p className="text-xs font-semibold text-green-600 uppercase">Ví dụ minh họa:</p>
+                                                <div className="flex items-center justify-between gap-2 mt-1">
+                                                    <p className="text-base text-gray-800 font-medium">{currentVocab.g}</p>
+                                                    <button 
+                                                        onClick={(e) => playAudio(currentVocab.g, e)} 
+                                                        className="text-xs bg-white px-2 py-1 rounded border border-gray-300 hover:bg-gray-100"
+                                                    >
+                                                        🔊
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <p className="text-xs font-semibold text-orange-600 uppercase">Ghi chú ngữ pháp:</p>
+                                                <p className="text-xs sm:text-sm text-gray-700 italic">{currentVocab.n}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Controls */}
+                            <div className="mt-6 flex flex-wrap gap-4 justify-center items-center w-full max-w-md">
+                                <button onClick={prevVocab} className="px-5 py-2.5 bg-gray-200 hover:bg-gray-300 rounded-xl font-bold text-gray-700 transition">
+                                    ← Lùi
+                                </button>
+                                <span className="text-sm font-semibold text-gray-600 bg-white px-4 py-2 rounded-xl shadow-sm border">
+                                    {vocabIndex + 1} / {vocabList.length}
+                                </span>
+                                <button onClick={nextVocab} className="px-5 py-2.5 bg-blue-500 hover:bg-blue-600 text-white rounded-xl font-bold shadow transition">
+                                    Tiếp theo →
+                                </button>
+                            </div>
+
+                            <button 
+                                onClick={shuffleVocab} 
+                                className="mt-4 px-4 py-2 text-sm text-blue-600 hover:text-blue-800 font-medium flex items-center gap-1.5 transition"
+                            >
+                                🔀 Xáo trộn danh sách từ vựng
+                            </button>
+                        </div>
+                    )}
+
+                    {/* VIEW 2: GRAMMAR FLASHCARDS */}
+                    {activeTab === 'grammar' && (
+                        <div className="w-full flex flex-col items-center">
+                            {/* Grammar selector dropdown for quick jump */}
+                            <div className="w-full max-w-md mb-4">
+                                <select 
+                                    value={grammarIndex}
+                                    onChange={(e) => {
+                                        setGrammarFlipped(false);
+                                        setGrammarIndex(Number(e.target.value));
+                                    }}
+                                    className="w-full p-2.5 bg-white border border-gray-300 rounded-xl text-sm font-medium text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                >
+                                    {grammarData.map((item, idx) => (
+                                        <option key={item.id} value={idx}>
+                                            {item.title} ({item.pattern})
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div className="w-full max-w-md aspect-[3/4] sm:aspect-[4/3] perspective">
+                                <div 
+                                    className={`card-inner relative w-full h-full shadow-xl rounded-2xl ${grammarFlipped ? 'card-flipped' : ''}`}
+                                    onClick={() => setGrammarFlipped(!grammarFlipped)}
+                                >
+                                    {/* Front */}
+                                    <div className="card-front bg-gradient-to-br from-indigo-500 to-blue-600 text-white border-4 border-indigo-400 rounded-2xl flex flex-col items-center justify-center p-6 text-center">
+                                        <span className="text-xs uppercase tracking-widest bg-white/20 px-3 py-1 rounded-full font-bold mb-3">
+                                            Ngữ pháp HSK 1 ({grammarIndex + 1}/16)
+                                        </span>
+                                        <h2 className="text-2xl sm:text-3xl font-bold mb-3 leading-snug">
+                                            {currentGrammar.title}
+                                        </h2>
+                                        <div className="bg-white/20 px-4 py-2 rounded-xl text-lg sm:text-xl font-mono font-bold my-2 border border-white/30">
+                                            {currentGrammar.pattern}
+                                        </div>
+                                        <p className="text-indigo-100 text-xs sm:text-sm mt-4">
+                                            Nhấp để xem chi tiết & Ví dụ câu 🔄
+                                        </p>
+                                    </div>
+
+                                    {/* Back */}
+                                    <div className="card-back bg-white border-4 border-indigo-400 rounded-2xl flex flex-col p-6 overflow-y-auto">
+                                        <div className="border-b border-gray-200 pb-3 mb-3">
+                                            <span className="text-xs font-bold text-indigo-600 uppercase">Cấu trúc:</span>
+                                            <p className="text-lg font-extrabold text-gray-800">{currentGrammar.pattern}</p>
+                                            <p className="text-xs sm:text-sm text-gray-600 mt-1 leading-relaxed">{currentGrammar.desc}</p>
+                                        </div>
+
+                                        <div className="space-y-3">
+                                            <p className="text-xs font-bold text-orange-600 uppercase">Các câu ví dụ thực tế:</p>
+                                            {currentGrammar.examples.map((ex, i) => (
+                                                <div key={i} className="bg-gray-50 p-2.5 rounded-xl border border-gray-200">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <p className="text-base font-bold text-gray-900">{ex.h}</p>
+                                                        <button 
+                                                            onClick={(e) => playAudio(ex.h, e)}
+                                                            className="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-2 py-1 rounded border border-indigo-200"
+                                                        >
+                                                            🔊
+                                                        </button>
+                                                    </div>
+                                                    <p className="text-xs text-indigo-600 font-semibold">{ex.p}</p>
+                                                    <p className="text-xs text-gray-600 mt-0.5">{ex.v}</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Controls */}
+                            <div className="mt-6 flex flex-wrap gap-4 justify-center items-center w-full max-w-md">
+                                <button onClick={prevGrammar} className="px-5 py-2.5 bg-gray-200 hover:bg-gray-300 rounded-xl font-bold text-gray-700 transition">
+                                    ← Thẻ trước
+                                </button>
+                                <span className="text-sm font-semibold text-gray-600 bg-white px-4 py-2 rounded-xl shadow-sm border">
+                                    Cấu trúc {grammarIndex + 1} / 16
+                                </span>
+                                <button onClick={nextGrammar} className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold shadow transition">
+                                    Thẻ tiếp theo →
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<FlashcardApp />);
+    </script>
+</body>
+</html>
